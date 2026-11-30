@@ -42,12 +42,12 @@ import type {
 	ParseSchemaError,
 	ParseSchemaResult,
 } from './ParseValuesResult';
-import { matchCodeListFormatting } from './matchCodeListFormatting';
+import { INVALID_ARRAY_ITEM_MESSAGE, normalizeFieldValue, trimStringValue } from '../normalizeValues/normalizeValues';
 
 const { isInteger, isNumber } = TypeUtils;
 
 /* === Type Specific conversion functions === */
-// Note: These are intended to be passed only normalized values that have already passed through the
+// Note: These are intended to be passed only values that have already been trimmed with `trimStringValue`.
 
 const convertString = (value: string): Result<string> => {
 	if (value === '') {
@@ -74,11 +74,11 @@ const convertInteger = (value: string): Result<number> => {
 };
 const convertBoolean = (value: string): Result<boolean> => {
 	const formatted = value.toLowerCase();
-	return formatted === 'true'
-		? success(true)
-		: formatted === 'false'
-			? success(false)
-			: failure('Not a valid boolean.');
+	return (
+		formatted === 'true' ? success(true)
+		: formatted === 'false' ? success(false)
+		: failure('Not a valid boolean.')
+	);
 };
 const fieldConverters = {
 	boolean: convertBoolean,
@@ -89,32 +89,14 @@ const fieldConverters = {
 
 /* === Convert functions for single and array values === */
 
-/**
- * Clean up input string before converting. Performs the following transformations:
- * 1. Trims value
- * @param value
- * @returns
- */
-const normalizeValue = (value: string): string => {
-	const trimmed = value.trim();
-	return trimmed;
-};
-
-const convertValue = (value: string, fieldDefinition: SchemaField) => {
-	const normalizedValue = normalizeValue(value);
+const convertValue = (value: string, fieldDefinition: SchemaField): Result<DataRecordValue> => {
+	const trimmedValue = trimStringValue(value);
 
 	// Empty values are treated as `undefined`
-	if (normalizedValue === '') {
+	if (trimmedValue === '') {
 		return success(undefined);
 	}
-	const result = fieldConverters[fieldDefinition.valueType](normalizedValue);
-
-	if (result.success && fieldDefinition.valueType === 'string') {
-		// extra step to ensure strings match the formatting of codeList values, if they have one
-		return success(matchCodeListFormatting(normalizedValue, fieldDefinition));
-	}
-
-	return result;
+	return fieldConverters[fieldDefinition.valueType](trimmedValue);
 };
 
 const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<ArrayDataValue> => {
@@ -125,11 +107,11 @@ const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<
 		splitValues: string[],
 		conversionFunction: (value: string) => Result<T>,
 	): Result<T[]> => {
-		const results = splitValues.map(normalizeValue).map(conversionFunction);
+		const results = splitValues.map(trimStringValue).map(conversionFunction);
 		const output: T[] = [];
 		for (const result of results) {
 			if (!result.success) {
-				return failure('One or more values in array could not be converted.');
+				return failure(INVALID_ARRAY_ITEM_MESSAGE);
 			}
 			output.push(result.data);
 		}
@@ -140,12 +122,12 @@ const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<
 	const { valueType } = fieldDefinition;
 	const delimiter = fieldDefinition.delimiter !== undefined ? fieldDefinition.delimiter : DEFAULT_DELIMITER;
 
-	const normalizedValue = normalizeValue(value);
-	if (normalizedValue === '') {
+	const trimmedValue = trimStringValue(value);
+	if (trimmedValue === '') {
 		return success([]);
 	}
 
-	const splitValues = normalizedValue.split(delimiter);
+	const splitValues = trimmedValue.split(delimiter);
 	// Behold a usless switch, the whole purpose of which is to convince TS that the dataType has a single, known value,
 	// and therefore the output string has a single, known value.
 	switch (valueType) {
@@ -159,25 +141,28 @@ const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<
 			return convertSplitValues(splitValues, fieldConverters[valueType]);
 		}
 		case 'string': {
-			const result = convertSplitValues(splitValues, fieldConverters[valueType]);
-			if (result.success) {
-				const formattedValues = result.data.map((value) => matchCodeListFormatting(value, fieldDefinition));
-				return success(formattedValues);
-			}
-			return result;
+			return convertSplitValues(splitValues, fieldConverters[valueType]);
 		}
 	}
 };
 
 /**
- * Parse the string value for a field and convert it to the type defined in the fieldDefinition.
+ * Parse the string value for a field and convert it to the type defined in the fieldDefinition. The converted value is
+ * then normalized the same way as `normalizeFieldValue`: strings are trimmed and matched to the formatting of the
+ * field's codeList values.
+ *
+ * An empty or whitespace only value is parsed as `undefined` for a single value field, and as `[]` for an array field.
  *
  * If the field is an array, this will split the field into separate values and attempt to convert each of those values.
  * If any of the values in the array cannot be converted, the entire value parsing process will fail.
  */
 export function parseFieldValue(value: string, fieldDefinition: SchemaField): Result<DataRecordValue> {
 	const { isArray } = fieldDefinition;
-	return isArray ? convertArrayValue(value, fieldDefinition) : convertValue(value, fieldDefinition);
+	const conversionResult = isArray ? convertArrayValue(value, fieldDefinition) : convertValue(value, fieldDefinition);
+	if (!conversionResult.success) {
+		return conversionResult;
+	}
+	return normalizeFieldValue(conversionResult.data, fieldDefinition);
 }
 
 /**
@@ -249,9 +234,9 @@ export function parseSchemaValues(records: UnprocessedDataRecord[], schema: Sche
 		}
 	});
 
-	return errors.length
-		? failWith(`Errors were found while parsing schema data.`, { records: output, errors })
-		: success({ records: output });
+	return errors.length ?
+			failWith(`Errors were found while parsing schema data.`, { records: output, errors })
+		:	success({ records: output });
 }
 
 /**
