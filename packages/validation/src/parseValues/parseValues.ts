@@ -47,33 +47,37 @@ import { INVALID_ARRAY_ITEM_MESSAGE, normalizeFieldValue, trimStringValue } from
 const { isInteger, isNumber } = TypeUtils;
 
 /* === Type Specific conversion functions === */
-// Note: These are intended to be passed only values that have already been trimmed with `trimStringValue`.
+// Each converter trims its input before converting. This matters for numbers since `Number` converts a whitespace only
+// string to `0` instead of failing.
 
 const convertString = (value: string): Result<string> => {
-	if (value === '') {
+	const trimmedValue = trimStringValue(value);
+	if (trimmedValue === '') {
 		return failure('Empty value.');
 	}
 
-	return success(value);
+	return success(trimmedValue);
 };
 const convertNumber = (value: string): Result<number> => {
 	const errorText = 'Not a valid number.';
-	if (value === '') {
+	const trimmedValue = trimStringValue(value);
+	if (trimmedValue === '') {
 		return failure(errorText);
 	}
-	const output = Number(value);
+	const output = Number(trimmedValue);
 	return isNumber(output) ? success(output) : failure(errorText);
 };
 const convertInteger = (value: string): Result<number> => {
 	const errorText = 'Not a valid number.';
-	if (value === '') {
+	const trimmedValue = trimStringValue(value);
+	if (trimmedValue === '') {
 		return failure(errorText);
 	}
-	const output = Number(value);
+	const output = Number(trimmedValue);
 	return isInteger(output) ? success(output) : failure(errorText);
 };
 const convertBoolean = (value: string): Result<boolean> => {
-	const formatted = value.toLowerCase();
+	const formatted = trimStringValue(value).toLowerCase();
 	return (
 		formatted === 'true' ? success(true)
 		: formatted === 'false' ? success(false)
@@ -90,13 +94,11 @@ const fieldConverters = {
 /* === Convert functions for single and array values === */
 
 const convertValue = (value: string, fieldDefinition: SchemaField): Result<DataRecordValue> => {
-	const trimmedValue = trimStringValue(value);
-
 	// Empty values are treated as `undefined`
-	if (trimmedValue === '') {
+	if (trimStringValue(value) === '') {
 		return success(undefined);
 	}
-	return fieldConverters[fieldDefinition.valueType](trimmedValue);
+	return fieldConverters[fieldDefinition.valueType](value);
 };
 
 const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<ArrayDataValue> => {
@@ -107,7 +109,7 @@ const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<
 		splitValues: string[],
 		conversionFunction: (value: string) => Result<T>,
 	): Result<T[]> => {
-		const results = splitValues.map(trimStringValue).map(conversionFunction);
+		const results = splitValues.map(conversionFunction);
 		const output: T[] = [];
 		for (const result of results) {
 			if (!result.success) {
@@ -122,6 +124,8 @@ const convertArrayValue = (value: string, fieldDefinition: SchemaField): Result<
 	const { valueType } = fieldDefinition;
 	const delimiter = fieldDefinition.delimiter !== undefined ? fieldDefinition.delimiter : DEFAULT_DELIMITER;
 
+	// The whole value is trimmed before splitting so whitespace at its start and end is not split into empty items when
+	// the delimiter is a whitespace character.
 	const trimmedValue = trimStringValue(value);
 	if (trimmedValue === '') {
 		return success([]);
