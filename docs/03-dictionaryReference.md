@@ -742,11 +742,6 @@ Foreign key validation enforces these requirements:
 - **Local fields** referenced in mappings must exist in the current schema
 - **Local fields** can be arrays (`isArray: true`); every value in the array must match an existing value in the foreign field. An empty array is valid.
 - **Foreign fields** cannot be arrays; a dictionary with a foreign key mapping to a foreign field that has `isArray: true` is rejected
-- **Each mapping** is validated independently; a local value only needs to exist in its mapped foreign field, not in the same foreign record as the values of the other mapped fields
-
-:::note **What this means:**
-When a foreign key has multiple `mappings`, the combination of local values is not checked as a unit. For example, with mappings for both `submitter_participant_id` and `submitter_diagnosis_id`, a record is valid as long as its participant ID exists in some foreign record and its diagnosis ID exists in some foreign record, even if no single foreign record contains both values.
-:::
 
 #### Array Foreign Keys
 
