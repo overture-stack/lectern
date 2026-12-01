@@ -740,6 +740,69 @@ Foreign key validation enforces these requirements:
 - **Referenced fields** must be defined as a `uniqueKey` in the target schema
 - **Foreign key values** must match existing primary key values in the referenced schema
 - **Local fields** referenced in mappings must exist in the current schema
+- **Local fields** can be arrays (`isArray: true`); every value in the array must match an existing value in the foreign field. An empty array is valid.
+- **Foreign fields** cannot be arrays; a dictionary with a foreign key mapping to a foreign field that has `isArray: true` is rejected
+
+#### Array Foreign Keys
+
+A foreign key mapping can use an array field as its local field to reference many records in the foreign schema:
+
+```json showLineNumbers {28-32,36-46}
+{
+	"schemas": [
+		{
+			"name": "sample",
+			"description": "Biological samples collected from participants",
+			"fields": [
+				{
+					"name": "submitter_sample_id",
+					"valueType": "string",
+					"restrictions": { "required": true },
+					"unique": true
+				}
+			],
+			"restrictions": {
+				"uniqueKey": ["submitter_sample_id"]
+			}
+		},
+		{
+			"name": "sequencing_run",
+			"description": "Sequencing runs, each processing one or more samples",
+			"fields": [
+				{
+					"name": "submitter_run_id",
+					"valueType": "string",
+					"restrictions": { "required": true },
+					"unique": true
+				},
+				{
+					"name": "submitter_sample_ids",
+					"valueType": "string",
+					"isArray": true
+				}
+			],
+			"restrictions": {
+				"uniqueKey": ["submitter_run_id"],
+				"foreignKey": [
+					{
+						"schema": "sample",
+						"mappings": [
+							{
+								"local": "submitter_sample_ids",
+								"foreign": "submitter_sample_id"
+							}
+						]
+					}
+				]
+			}
+		}
+	]
+}
+```
+
+:::note **What this means:**
+Every value in a sequencing run's `submitter_sample_ids` array must match an existing `submitter_sample_id` in the sample schema. A run can reference many samples and a sample can be referenced by many runs (a many-to-many relationship). If any value in the array has no matching sample, the record fails validation and the error lists each unmatched value with its position in the array. An empty array has no values to check and is valid.
+:::
 
 #### Multiple Foreign Keys
 

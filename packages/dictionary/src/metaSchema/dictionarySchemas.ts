@@ -352,6 +352,9 @@ export const Dictionary = DictionaryBase.refine(
 	 * Enforce schema foreignKey restrictions:
 	 * 1. make sure that the foreign schema referenced in all provided foreignKey restrictions have matching schemas in the dictionary
 	 * 2. make sure all foreign fields listed in foreignKey restrictions have matching fields in the specified foreign schemas
+	 * 3. make sure mapped local and foreign fields have the same valueType
+	 * 4. make sure foreign fields are not array fields. Local fields can be arrays, in which case every item in the array
+	 *    is checked against the foreign field values.
 	 */
 
 	// List of all schemas and all their fields, for cross reference from the foreignKey checks
@@ -382,14 +385,23 @@ export const Dictionary = DictionaryBase.refine(
 
 						// ensure mapped fields are the same type
 						const localFieldType = schema.fields.find((field) => field.name === fkMapping.local)?.valueType;
-						const foreignFieldType = dictionary.schemas
+						const foreignField = dictionary.schemas
 							.find((s) => s.name === fkRestriction.schema)
-							?.fields.find((field) => field.name === fkMapping.foreign)?.valueType;
+							?.fields.find((field) => field.name === fkMapping.foreign);
+						const foreignFieldType = foreignField?.valueType;
 						if (localFieldType && foreignFieldType && localFieldType !== foreignFieldType) {
 							//dont match undefined === undefined. Missing field validations are output elsewhere so don't check that here.
 							ctx.addIssue({
 								code: zod.ZodIssueCode.custom,
-								message: `Schema ForeignKey restriction maps two fields of different types: the restriction in schema '${schema}' maps local field '${fkMapping.local}' of type '${localFieldType}' to foreign schema '${fkRestriction.schema}' and field '${fkMapping.foreign}' of type '${foreignFieldType}'.`,
+								message: `Schema ForeignKey restriction maps two fields of different types: the restriction in schema '${schema.name}' maps local field '${fkMapping.local}' of type '${localFieldType}' to foreign schema '${fkRestriction.schema}' and field '${fkMapping.foreign}' of type '${foreignFieldType}'.`,
+							});
+						}
+
+						// Foreign field values are collected as a set of single values to match against, so the foreign field cannot be an array.
+						if (foreignField?.isArray) {
+							ctx.addIssue({
+								code: zod.ZodIssueCode.custom,
+								message: `Schema ForeignKey restriction references a foreign field that is an array. The schema '${schema.name}' references the foreign schema named '${fkRestriction.schema}' with foreign field '${fkMapping.foreign}', which has isArray set to true. Foreign fields in a foreignKey restriction cannot be arrays.`,
 							});
 						}
 					});
