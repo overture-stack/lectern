@@ -33,7 +33,7 @@ export {
 
 import * as _validation from '@overture-stack/lectern-validation';
 
-// Exporting all result types used in the parsing and validation functions
+// Exporting all result types used in the normalization, parsing, and validation functions
 export type {
 	TestResult,
 	TestResultValid,
@@ -44,6 +44,9 @@ export type {
 	DictionaryValidationError,
 	FieldValidationErrorRestrictionInfo,
 	FieldValidationError,
+	NormalizeFieldError,
+	NormalizeRecordFailureData,
+	NormalizeRecordResult,
 	ParseDictionaryData,
 	ParseDictionaryFailure,
 	ParseDictionaryResult,
@@ -95,4 +98,21 @@ export const parse = {
 	parseRecordValues: _validation.parseRecordValues,
 	parseSchemaValues: _validation.parseSchemaValues,
 	parseDictionaryValues: _validation.parseDictionaryValues,
+};
+
+/**
+ * Normalization functions clean up typed values without converting their types. String values, and each string in an
+ * array, are trimmed of whitespace and updated to match the formatting of the field's codeList values, compared case
+ * insensitively and including codeLists inside conditional restrictions. Empty strings become `undefined` for single
+ * value fields and `[]` for array fields. Number and boolean values are returned unchanged.
+ *
+ * Parsing applies the same normalization after converting string values, so typed data that is normalized and string
+ * data that is parsed produce the same values.
+ *
+ * The normalization functions return a Result object that will indicate if normalization was successful, or if there
+ * were array values with empty or missing items that could not be normalized.
+ */
+export const normalize = {
+	normalizeFieldValue: _validation.normalizeFieldValue,
+	normalizeRecordValues: _validation.normalizeRecordValues,
 };
