@@ -20,8 +20,8 @@
 import { TypeUtils, type SchemaField, type StringFieldRestrictionsObject } from '@overture-stack/lectern-dictionary';
 
 /**
- * Loop through restrictins and nested conditional restrictions finding every codeList restriction and collect all their
- * values into a single array. This is used to format data values during parsing.
+ * Loop through restrictions and nested conditional restrictions finding every codeList restriction and collect all their
+ * values into a single array. This is used to format data values during normalization.
  */
 const collectAllNestedCodeLists = (
 	restrictions: StringFieldRestrictionsObject | StringFieldRestrictionsObject[],
@@ -37,9 +37,11 @@ const collectAllNestedCodeLists = (
 	});
 };
 /**
- * Given a string value, look for any matching values in code list restrictions and return that
- * value. This is used by the convertValue functions to ensure the value returned matches the letter
- * cases of the corresponding value in the code list.
+ * Given a string value, look for a matching value in the codeList restrictions of a string field, including codeLists
+ * inside conditional restrictions, and return that codeList value. Matching is case insensitive and ignores whitespace
+ * around the codeList values, so the returned value has the letter cases and formatting of the codeList entry.
+ *
+ * The value is returned unchanged when the field is not a string field, has no codeList, or no codeList value matches.
  *
  * @example
  * // Given a field `fieldWithCodeList` that has a code list restriction `["Apple", "Banana"]`
@@ -47,10 +49,6 @@ const collectAllNestedCodeLists = (
  * const matchingValue = matchCodeListFormatting(originalValue, fieldWithCodeList);
  *
  * // matchingValue will equal `Banana`;
- *
- * @param value
- * @param fieldDefinition
- * @returns
  */
 export function matchCodeListFormatting(value: string, fieldDefinition: SchemaField): string {
 	const { valueType } = fieldDefinition;

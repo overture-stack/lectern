@@ -32,6 +32,13 @@ import type { DictionaryValidationErrorRecordForeignKey } from './DictionaryVali
  *
  * This is because each foreign key rule is an array of arrays, representing multiple foreign schemas with multiple foreign fields that
  * must be matched to a local field.
+ *
+ * Each field mapping is tested independently: a local value only needs to exist in the foreign field, not in the same foreign
+ * record as the values of the other mapped fields.
+ *
+ * - Local fields with no value (`undefined`) are not tested.
+ * - When the local field is an array, every item in the array must exist in the foreign field. The error for that field lists
+ *   each item that has no match in `invalidItems`. An empty array is valid.
  */
 export const testForeignKeyRestriction = (
 	record: DataRecord,
@@ -55,17 +62,33 @@ export const testForeignKeyRestriction = (
 					return undefined;
 				}
 
-				const hasForeignReference = foreignSchemaReferenceData
-					.get(restriction.schema)
-					?.get(foreignKeyMapping.foreign)
-					?.has(localValue);
+				const foreignValues = foreignSchemaReferenceData.get(restriction.schema)?.get(foreignKeyMapping.foreign);
+				const foreignSchema = { fieldName: foreignKeyMapping.foreign, schemaName: restriction.schema };
 
-				return hasForeignReference
-					? undefined
-					: {
+				if (Array.isArray(localValue)) {
+					// Array fields reference multiple foreign records, so every item in the array must exist in the foreign field.
+					// An empty array has no items to check and is always valid.
+					const invalidItems = localValue
+						.map((value, position) => ({ position, value }))
+						.filter((item) => !foreignValues?.has(item.value));
+
+					return invalidItems.length === 0 ?
+							undefined
+						:	{
+								reason: 'INVALID_BY_FOREIGNKEY',
+								fieldName: foreignKeyMapping.local,
+								foreignSchema,
+								fieldValue: localValue,
+								invalidItems,
+							};
+				}
+
+				return foreignValues?.has(localValue) ?
+						undefined
+					:	{
 							reason: 'INVALID_BY_FOREIGNKEY',
 							fieldName: foreignKeyMapping.local,
-							foreignSchema: { fieldName: foreignKeyMapping.foreign, schemaName: restriction.schema },
+							foreignSchema,
 							fieldValue: localValue,
 						};
 			})

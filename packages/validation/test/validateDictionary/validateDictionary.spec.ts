@@ -26,6 +26,7 @@ import { dictionarySingleSchemaUniqueKeyRestriction } from '../fixtures/dictiona
 import { dictionaryMultipleSchemasNoRestrictions } from '../fixtures/dictionaries/dictionaryMultipleSchemasNoRestrictions';
 import { dictionaryForeignKeySimple } from '../fixtures/dictionaries/foreignKey/dictionaryForeignKeySimple';
 import { dictionaryForeignKeyMultiple } from '../fixtures/dictionaries/foreignKey/dictionaryForeignKeyMultiple';
+import { dictionaryForeignKeyArray } from '../fixtures/dictionaries/foreignKey/dictionaryForeignKeyArray';
 
 describe('Dictionary - validateDictionary', () => {
 	describe('Single Schema', () => {
@@ -390,6 +391,106 @@ describe('Dictionary - validateDictionary', () => {
 			expect(foreignKeyError).not.undefined;
 			assert(foreignKeyError !== undefined);
 		});
-		// TODO: foreign keys on fields that are arrays need their own rules defined, currently they will not resolve correctly.
+		describe('Array local field', () => {
+			const foreignRecords = [{ 'any-string': 'a' }, { 'any-string': 'b' }, { 'any-string': 'c' }, {}];
+
+			it('Valid when every array item matches a foreign value', () => {
+				const dataSet = {
+					'all-data-types': foreignRecords,
+					'string-array-matching-foreign-string': [
+						{ 'string-array-with-foreign-key': ['a'] },
+						{ 'string-array-with-foreign-key': ['a', 'b', 'c'] },
+						{ 'string-array-with-foreign-key': ['c', 'c'] },
+					],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).true;
+			});
+			it('Valid with empty array', () => {
+				const dataSet = {
+					'all-data-types': foreignRecords,
+					'string-array-matching-foreign-string': [{ 'string-array-with-foreign-key': [] }],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).true;
+			});
+			it('Valid with undefined value', () => {
+				const dataSet = {
+					'all-data-types': foreignRecords,
+					'string-array-matching-foreign-string': [{ 'string-array-with-foreign-key': undefined }, {}],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).true;
+			});
+			it('Invalid when one array item has no foreign match, lists invalid item', () => {
+				const dataSet = {
+					'all-data-types': foreignRecords,
+					'string-array-matching-foreign-string': [
+						{ 'string-array-with-foreign-key': ['a', 'b'] },
+						{ 'string-array-with-foreign-key': ['a', 'unknown', 'c'] },
+					],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).false;
+				assert(result.valid === false);
+
+				expect(result.details.length).equal(1);
+				assert(result.details[0]?.reason === 'INVALID_RECORDS');
+				expect(result.details[0].invalidRecords.length, 'Only 1 invalid record').equal(1);
+				expect(result.details[0].invalidRecords[0]?.recordIndex).equal(1);
+				expect(result.details[0].invalidRecords[0]?.recordErrors.length, 'One error for the field').equal(1);
+
+				const recordError = result.details[0].invalidRecords[0]?.recordErrors[0];
+				assert(recordError?.reason === 'INVALID_BY_FOREIGNKEY');
+				expect(recordError.fieldName).equal('string-array-with-foreign-key');
+				expect(recordError.fieldValue).deep.equal(['a', 'unknown', 'c']);
+				expect(recordError.foreignSchema).deep.equal({ schemaName: 'all-data-types', fieldName: 'any-string' });
+				expect(recordError.invalidItems).deep.equal([{ position: 1, value: 'unknown' }]);
+			});
+			it('Invalid when multiple array items have no foreign match, lists all invalid items', () => {
+				const dataSet = {
+					'all-data-types': foreignRecords,
+					'string-array-matching-foreign-string': [{ 'string-array-with-foreign-key': ['x', 'a', 'y'] }],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).false;
+				assert(result.valid === false);
+				assert(result.details[0]?.reason === 'INVALID_RECORDS');
+
+				const recordError = result.details[0].invalidRecords[0]?.recordErrors[0];
+				assert(recordError?.reason === 'INVALID_BY_FOREIGNKEY');
+				expect(recordError.invalidItems).deep.equal([
+					{ position: 0, value: 'x' },
+					{ position: 2, value: 'y' },
+				]);
+			});
+			it('Invalid when no foreign records exist', () => {
+				const dataSet = {
+					'all-data-types': [],
+					'string-array-matching-foreign-string': [{ 'string-array-with-foreign-key': ['a'] }],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeyArray);
+				expect(result.valid).false;
+				assert(result.valid === false);
+				assert(result.details[0]?.reason === 'INVALID_RECORDS');
+
+				const recordError = result.details[0].invalidRecords[0]?.recordErrors[0];
+				assert(recordError?.reason === 'INVALID_BY_FOREIGNKEY');
+				expect(recordError.invalidItems).deep.equal([{ position: 0, value: 'a' }]);
+			});
+			it('Non-array field errors do not include invalidItems', () => {
+				const dataSet = {
+					'all-data-types': [{ 'any-string': '1234' }],
+					'string-matching-foreign-string': [{ 'string-with-foreign-key': 'invalid value' }],
+				};
+				const result = validateDictionary(dataSet, dictionaryForeignKeySimple);
+				assert(result.valid === false);
+				assert(result.details[0]?.reason === 'INVALID_RECORDS');
+
+				const recordError = result.details[0].invalidRecords[0]?.recordErrors[0];
+				assert(recordError?.reason === 'INVALID_BY_FOREIGNKEY');
+				expect(recordError.invalidItems).undefined;
+			});
+		});
 	});
 });
