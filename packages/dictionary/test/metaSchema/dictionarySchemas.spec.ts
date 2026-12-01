@@ -189,7 +189,7 @@ describe('Dictionary Schemas', () => {
 				expect(SchemaField.safeParse(field).success).true;
 			});
 		});
-	describe ('displayName', () => {
+		describe('displayName', () => {
 			it('Field can have displayName', () => {
 				const field: SchemaField = {
 					name: 'some-name',
@@ -199,22 +199,21 @@ describe('Dictionary Schemas', () => {
 				expect(SchemaField.safeParse(field).success).true;
 			});
 			it('Field displayName can contain periods unlike name', () => {
-					const field: SchemaField = {
-						name: 'some-name',
-						displayName: 'Some.Name',
-						valueType: 'string',
-					};
-					expect(SchemaField.safeParse(field).success).true;
-				});
-			it ('Field displayName is optional', () => {
-					const field: SchemaField = {
-						name: 'some-name',
-						valueType: 'string',
-					};
-					expect(SchemaField.safeParse(field).success).true;
-				});
+				const field: SchemaField = {
+					name: 'some-name',
+					displayName: 'Some.Name',
+					valueType: 'string',
+				};
+				expect(SchemaField.safeParse(field).success).true;
 			});
-			
+			it('Field displayName is optional', () => {
+				const field: SchemaField = {
+					name: 'some-name',
+					valueType: 'string',
+				};
+				expect(SchemaField.safeParse(field).success).true;
+			});
+		});
 	});
 	describe('Schema', () => {
 		it("Can't have repeated field names", () => {
@@ -250,7 +249,6 @@ describe('Dictionary Schemas', () => {
 			expect(Schema.safeParse(schemaFail).success).false;
 			expect(Schema.safeParse(schemaPass).success).true;
 		});
-
 
 		describe('Schema displayName', () => {
 			it('Schema can have displayName', () => {
@@ -627,6 +625,100 @@ describe('Dictionary Schemas', () => {
 					version: '1.0',
 				};
 				expect(Dictionary.safeParse(dictionary).success).false;
+			});
+			it('Allows local field to be an array', () => {
+				const foreignSchemaName = 'foreignSchema';
+				const foreignFieldName = 'foreignField';
+				const foreignField: SchemaField = {
+					name: foreignFieldName,
+					valueType: 'string',
+				};
+				const foreignSchema: Schema = {
+					name: foreignSchemaName,
+					fields: [foreignField],
+				};
+
+				const localFieldName = 'localField';
+				const localField: SchemaField = {
+					name: localFieldName,
+					valueType: 'string',
+					isArray: true,
+				};
+				const localSchema: Schema = {
+					name: 'localSchema',
+					fields: [localField],
+					restrictions: {
+						foreignKey: [
+							{
+								schema: foreignSchemaName,
+								mappings: [
+									{
+										local: localFieldName,
+										foreign: foreignFieldName,
+									},
+								],
+							},
+						],
+					},
+				};
+
+				const dictionary: Dictionary = {
+					name: 'dictionaryName',
+					schemas: [localSchema, foreignSchema],
+					version: '1.0',
+				};
+				expect(Dictionary.safeParse(dictionary).success).true;
+			});
+			it('Fails when foreign field is an array', () => {
+				const foreignSchemaName = 'foreignSchema';
+				const foreignFieldName = 'foreignField';
+				const foreignField: SchemaField = {
+					name: foreignFieldName,
+					valueType: 'string',
+					isArray: true,
+				};
+				const foreignSchema: Schema = {
+					name: foreignSchemaName,
+					fields: [foreignField],
+				};
+
+				const localFieldName = 'localField';
+				const localField: SchemaField = {
+					name: localFieldName,
+					valueType: 'string',
+				};
+				const localSchema: Schema = {
+					name: 'localSchema',
+					fields: [localField],
+					restrictions: {
+						foreignKey: [
+							{
+								schema: foreignSchemaName,
+								mappings: [
+									{
+										local: localFieldName,
+										foreign: foreignFieldName,
+									},
+								],
+							},
+						],
+					},
+				};
+
+				const dictionary: Dictionary = {
+					name: 'dictionaryName',
+					schemas: [localSchema, foreignSchema],
+					version: '1.0',
+				};
+				expect(Dictionary.safeParse(dictionary).success).false;
+
+				// also fails when both local and foreign fields are arrays
+				const dictionaryBothArrays: Dictionary = {
+					name: 'dictionaryName',
+					schemas: [{ ...localSchema, fields: [{ ...localField, isArray: true }] }, foreignSchema],
+					version: '1.0',
+				};
+				expect(Dictionary.safeParse(dictionaryBothArrays).success).false;
 			});
 		});
 	});

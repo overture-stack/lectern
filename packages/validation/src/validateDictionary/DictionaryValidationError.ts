@@ -17,6 +17,7 @@
  * ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+import type { RestrictionTestInvalidArrayItem } from '../validateField/FieldRestrictionTest';
 import type { FieldDetails } from '../validateRecord';
 import type { SchemaRecordError, SchemaValidationRecordErrorDetails } from '../validateSchema';
 
@@ -28,12 +29,19 @@ export type DictionaryValidationErrorUnrecognizedSchema = DictionaryValidationEr
 	reason: 'UNRECOGNIZED_SCHEMA';
 };
 
+/**
+ * A record failed a foreignKey restriction: the value in local field `fieldName` has no match in the foreign schema's field.
+ *
+ * When the local field is an array, `fieldValue` is the full array and `invalidItems` lists each array item that has no
+ * match in the foreign field, with its position in the array. `invalidItems` is omitted for non-array fields.
+ */
 export type DictionaryValidationErrorRecordForeignKey = FieldDetails & {
 	reason: 'INVALID_BY_FOREIGNKEY';
 	foreignSchema: {
 		schemaName: string;
 		fieldName: string;
 	};
+	invalidItems?: Array<RestrictionTestInvalidArrayItem>;
 };
 
 export type DictionaryValidationRecordErrorDetails =
