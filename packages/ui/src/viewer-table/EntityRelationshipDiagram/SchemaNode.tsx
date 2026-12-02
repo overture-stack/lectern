@@ -64,6 +64,8 @@ export function SchemaNode(props: { data: Schema }) {
 					const isForeignKey = isFieldForeignKey(schema, field);
 					const valueType = field.isArray ? `${field.valueType}[]` : field.valueType;
 					const isHighlighted = isFieldInActiveRelationship(schema.name, field.name);
+					// Any field can be referenced by a foreign key, unique or not, so the edge source handle is added for every referenced field
+					const isForeignKeyReference = relationshipMap.foreignFieldKeyToFkIndices.has(`${schema.name}::${field.name}`);
 
 					const handleFieldClick =
 						isForeignKey ?
@@ -77,11 +79,7 @@ export function SchemaNode(props: { data: Schema }) {
 						:	undefined;
 
 					return (
-						<div
-							key={index}
-							css={fieldRowStyles(theme, isForeignKey, isHighlighted)}
-							onClick={handleFieldClick}
-						>
+						<div key={index} css={fieldRowStyles(theme, isForeignKey, isHighlighted)} onClick={handleFieldClick}>
 							<div css={fieldContentStyles}>
 								<span css={fieldNameStyles(theme)}>{field.name}</span>
 							</div>
@@ -91,7 +89,7 @@ export function SchemaNode(props: { data: Schema }) {
 								<span css={dataTypeBadgeStyles(theme)}>{valueType}</span>
 							</div>
 
-							{isUniqueKey && (
+							{isForeignKeyReference && (
 								<Handle
 									id={createFieldHandleId(schema.name, field.name, 'source')}
 									type="source"
