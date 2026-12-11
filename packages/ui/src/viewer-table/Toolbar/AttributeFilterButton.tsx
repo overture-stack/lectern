@@ -41,7 +41,7 @@ const AttributeFilterButton = () => {
 			onClick={handleClick}
 			disabled={loading || errors.length > 0}
 		>
-			{isRequired ? 'Show All Fields' : 'Show Required Fields'}
+			{isRequired ? 'All Fields' : 'Only Required'}
 		</Button>
 	);
 };
