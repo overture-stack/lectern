@@ -656,7 +656,7 @@ The combination of `submitter_participant_id` and `visit_number` must be unique.
 
 ### `foreignKey`
 
-Foreign keys establish relationships between schemas by referencing primary keys in other schemas. They ensure referential integrity by validating that referenced records actually exist.
+Foreign keys establish relationships between schemas by mapping fields in one schema to fields in another schema. They ensure referential integrity by validating that referenced records actually exist.
 
 #### Basic Foreign Key
 
@@ -737,10 +737,10 @@ Every `submitter_participant_id` in the sociodemographic schema must match an ex
 Foreign key validation enforces these requirements:
 
 - **Referenced schema** must exist in the same dictionary
-- **Referenced fields** must be defined as a `uniqueKey` in the target schema
-- **Foreign key values** must match existing primary key values in the referenced schema
 - **Local fields** referenced in mappings must exist in the current schema
-- **Local fields** can be arrays (`isArray: true`); every value in the array must match an existing value in the foreign field. An empty array is valid.
+- **Foreign fields** referenced in mappings must exist in the referenced schema
+- **Local and foreign fields** must have the same `valueType`
+- **Local fields** can be arrays (`isArray: true`); each value in the array must match a value in the foreign field
 - **Foreign fields** cannot be arrays; a dictionary with a foreign key mapping to a foreign field that has `isArray: true` is rejected
 
 #### Array Foreign Keys
