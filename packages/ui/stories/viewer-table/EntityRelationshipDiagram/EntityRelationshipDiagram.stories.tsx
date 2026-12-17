@@ -40,7 +40,8 @@ import FanOutFixture from '../../fixtures/fanOut.json';
 import MixedRelationsFixture from '../../fixtures/mixedRelations.json';
 import CompoundKeyFixture from '../../fixtures/compoundKey.json';
 import CyclicalFixture from '../../fixtures/cyclical.json';
-import InvalidUniqueKeyFixture from '../../fixtures/invalid_uniquekey.json';
+import NonUniqueForeignFieldFixture from '../../fixtures/nonUniqueForeignField.json';
+import ArrayForeignKeyFixture from '../../fixtures/arrayForeignKey.json';
 import themeDecorator from '../../themeDecorator';
 
 const meta = {
@@ -53,7 +54,7 @@ const meta = {
 		docs: {
 			description: {
 				component:
-					'Interactive entity relationship diagram that visualizes foreign key relationships between schemas. Schemas are rendered as nodes with fields, and edges connect foreign key fields to their referenced unique key fields. Clicking a foreign key field highlights the full relationship chain across schemas.',
+					'Interactive entity relationship diagram that visualizes foreign key relationships between schemas. Schemas are rendered as nodes with fields, and edges connect foreign key fields to the fields they reference. Clicking a foreign key field highlights the full relationship chain across schemas.',
 			},
 			story: {
 				inline: false,
@@ -230,12 +231,26 @@ export const Cyclical: Story = {
 };
 
 /**
- * A foreign key that references a field which is not a unique key,
- * testing graceful handling of invalid configurations.
+ * A foreign key that references a field which is not unique. Foreign fields do not need to be unique,
+ * so the edge is drawn the same as for a unique foreign field.
  */
 export const NonUniqueForeignKey: Story = {
 	args: {
-		dictionary: InvalidUniqueKeyFixture as Dictionary,
+		dictionary: NonUniqueForeignFieldFixture as Dictionary,
+	},
+	render: (args) => (
+		<div style={{ width: '100%', height: '100vh' }}>
+			<StoryWrapper dictionary={args.dictionary} />
+		</div>
+	),
+};
+
+/**
+ * A foreign key whose local field is an array, forming a many-to-many relationship.
+ */
+export const ArrayForeignKey: Story = {
+	args: {
+		dictionary: ArrayForeignKeyFixture as Dictionary,
 	},
 	render: (args) => (
 		<div style={{ width: '100%', height: '100vh' }}>
